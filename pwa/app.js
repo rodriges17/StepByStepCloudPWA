@@ -5,7 +5,7 @@ import { connectTagSuggestions } from './tag-suggestions.js';
 import { mountTagPicker } from './tag-picker.js';
 import { cloudLocalIndex } from './cloud-local.js';
 import { createLocalCardsView, tagIcon } from './figure-card.js';
-const APP_VERSION = '2026-11-28-figure-list-toolbar-v1';
+const APP_VERSION = '2026-12-05-player-system-bars-v1';
 import { initBackup } from './backup-ui.js';
 import { createFileDelivery } from './file-delivery.js';
 import { createFigureZipWorkflow } from './figure-zip.js';
@@ -32,6 +32,7 @@ const playerView = createPlayerView({
   screen: $('playerScreen'),
   video,
   isActive: () => !!learning,
+  onFullscreenChange: full => window.stepAppearance?.setPlayerMode?.(full ? 'fullscreen' : 'normal'),
   togglePlayback: () => { if (video.paused) play(); else pause(); },
   resumePlayback: () => play({duringSeek:true}),
   seekBy: seconds => {
@@ -414,6 +415,7 @@ async function openPlayer(figure) {
     loop.clear(); $('playerTitle').textContent = figure.title; $('playerDescription').textContent = figure.description;
     playerPicker.update(records,0); $('speed').value = '1'; $('fitCrop').textContent = 'Fit'; $('fitCrop').setAttribute('aria-pressed', 'false'); $('rotatePlayer').setAttribute('aria-pressed', 'false');
     $('videoStage').classList.remove('crop'); $('playerScreen').classList.remove('is-landscape'); $('playerScreen').hidden = false; $('overview').hidden = true; $('overview').inert = true; document.body.classList.add('playing-screen');
+    window.stepAppearance?.setPlayerMode?.('normal');
     pushRoute('player'); loadPlayerVideo(0, false); $('playerBack').focus();
   } catch (error) { toast(storageMessage(error)); } finally { opening = false; }
 }
@@ -493,6 +495,7 @@ $('playerBack').onclick = () => { if (!playerPicker.dismiss() && !playerView.bac
 function closePlayer() {
   playerPicker.reset();
   playerView.reset();
+  window.stepAppearance?.setPlayerMode?.(null);
   window.stepNativePlayer?.reset();
   $('playerScreen').classList.remove('is-native-fullscreen');
   ++playerLoad;
