@@ -11,6 +11,32 @@ async function openPlayer(page,count=1,names=null){
  await page.waitForFunction(()=>{const v=document.querySelector('#learningVideo');return v.readyState>=2&&v.videoWidth>0&&document.querySelector('#videoLoading').hidden;});
 }
 async function swipe(page,up=true){await page.mouse.move(180,up?480:280);await page.mouse.down();await page.mouse.move(180,up?280:480,{steps:5});await page.mouse.up();}
+test('installed Android player uses terracotta bars, then black in fullscreen', async ({page, browserName}) => {
+ test.skip(browserName !== 'chromium', 'Android standalone appearance');
+ await page.addInitScript(() => {
+  const matchMedia = window.matchMedia.bind(window);
+  window.matchMedia = query => query === '(display-mode: standalone)'
+   ? {matches:true}
+   : matchMedia(query);
+  localStorage.setItem('step-by-step:appearance:/pwa/:v1', 'light');
+ });
+
+ await openPlayer(page);
+ const themeColor = page.locator('meta[name="theme-color"]');
+ const player = page.locator('#playerScreen');
+ await expect(themeColor).toHaveAttribute('content', '#271e19');
+ await expect(player).toHaveCSS('background-color', 'rgb(39, 30, 25)');
+ await expect(page.locator('#videoStage')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+
+ await page.locator('#fullscreen').click();
+ await expect(themeColor).toHaveAttribute('content', '#000');
+ await page.goBack();
+ await expect(themeColor).toHaveAttribute('content', '#271e19');
+
+ await page.locator('#playerBack').click();
+ await expect(player).toBeHidden();
+ await expect(themeColor).toHaveAttribute('content', '#f8f2ea');
+});
 test('first frame remains paused and loading errors can be retried',async({page})=>{
  await openPlayer(page);await expect(page.locator('#learningVideo')).toHaveJSProperty('paused',true);
  await page.screenshot({path:test.info().outputPath('compact-player.png')});

@@ -100,7 +100,14 @@ details.settings-section{display:block}details.settings-section[open]>:not(summa
 .player-controls #playPause{background:var(--purple);color:var(--primary-text);border-color:var(--purple)}
 .player-description{margin:6px 14px 12px;padding:12px;background:var(--surface);border-radius:12px;color:var(--text)}
 .player-screen.is-landscape .bottom-nav{display:none}.player-screen:fullscreen .bottom-nav{display:none}
-:root[data-theme=light] .player-screen{--bg:#271e19;--surface:#40332b;--text:#fff5ed;--muted:#d5c5b9;--border:#796457;--purple:#e4a086;--primary-text:#301a12;--lavender:#efb39b;--peach:#f7be91;--danger:#ffb4ab}
+:root[data-theme=light]{--terracotta-player-bg:#271e19}
+:root[data-theme=light][data-android-player]{--player-system-bar-bg:var(--terracotta-player-bg);background:var(--player-system-bar-bg)}
+:root[data-theme=light][data-android-player=fullscreen]{--player-system-bar-bg:#000}
+:root[data-theme=light][data-android-player=fullscreen]::before,
+:root[data-theme=light][data-android-player=fullscreen]::after{content:"";position:fixed;inset-inline:0;z-index:11;pointer-events:none;background:var(--player-system-bar-bg)}
+:root[data-theme=light][data-android-player=fullscreen]::before{top:0;height:env(safe-area-inset-top,0px)}
+:root[data-theme=light][data-android-player=fullscreen]::after{bottom:0;height:env(safe-area-inset-bottom,0px)}
+:root[data-theme=light] .player-screen{--bg:var(--terracotta-player-bg);--surface:#40332b;--text:#fff5ed;--muted:#d5c5b9;--border:#796457;--purple:#e4a086;--primary-text:#301a12;--lavender:#efb39b;--peach:#f7be91;--danger:#ffb4ab}
 .toast{bottom:calc(90px + env(safe-area-inset-bottom));background:var(--elevated);border-color:var(--border)}
 @media(min-width:760px){.overview{padding-top:28px}.figure-card{padding:14px}.card-thumb{width:94px;height:90px}.card-title{font-size:18px}.cloud-scroll{padding-inline:max(20px,calc((100% - 680px)/2))}}
 @media(max-width:360px){.overview{padding-inline:14px}.chips{gap:5px}.chips button{padding-inline:10px}.card-thumb{width:68px;height:74px}.card-title{font-size:15px}}

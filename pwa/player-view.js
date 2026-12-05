@@ -1,5 +1,5 @@
 // Own the display mode; media state remains on the same video element.
-export function createPlayerView({ screen, video, isActive = () => true, togglePlayback, resumePlayback, seekBy, native = () => window.stepNativePlayer }) {
+export function createPlayerView({ screen, video, isActive = () => true, togglePlayback, resumePlayback, seekBy, onFullscreenChange, native = () => window.stepNativePlayer }) {
   const doc = screen.ownerDocument, win = doc.defaultView;
   const header = screen.querySelector('.screen-header'), bottom = screen.querySelector('.player-bottom');
   const stage = video.closest('.video-stage');
@@ -232,6 +232,7 @@ export function createPlayerView({ screen, video, isActive = () => true, toggleP
     if (!full) return false;
     clearActions({initialPlay:false});
     full = false; controls = true; clearTimeout(hideTimer); generation++; clearTimeout(hintTimer); hint.hidden = true; paint();
+    onFullscreenChange?.(false);
     native()?.setFullscreen(false);
     if (doc.fullscreenElement === screen) try { await doc.exitFullscreen(); } catch { /* App chrome still returns. */ }
     if (history && win.history.state?.playerFullscreen) win.history.back();
@@ -241,6 +242,7 @@ export function createPlayerView({ screen, video, isActive = () => true, toggleP
     if (full || !isActive()) return;
     clearActions({initialPlay:false});
     full = true; controls = false; gesture = null; interacting = false; selectionOpen = false; const request = ++generation; paint();
+    onFullscreenChange?.(true);
     stage.focus({preventScroll:true});
     if (history) win.history.pushState({...win.history.state, view:'player', playerFullscreen:true}, '', '#lernen');
     if (native()) { native().setFullscreen(true); return; }
