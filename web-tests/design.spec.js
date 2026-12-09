@@ -99,7 +99,7 @@ test('add sheet stays reachable after scrolling, works in both themes and restor
  await page.setViewportSize({width:740,height:360});await add.tap();await expect(page.locator('#importFigure')).toBeInViewport();
 });
 
-test('search and filters stay fixed below the header while figures scroll',async({page},info)=>{
+test('compact search and filters stay fixed while results scroll',async({page},info)=>{
  await start(page);await seed(page);
  const search=page.getByRole('searchbox',{name:'Figur suchen'});
  await expect(search).toBeHidden();
@@ -113,8 +113,11 @@ test('search and filters stay fixed below the header while figures scroll',async
  await expect(page.locator('#sort')).toBeInViewport();
  for(const theme of ['dark','light']){
   await page.evaluate(t=>window.stepAppearance.set(t),theme);
-  const header=await page.locator('.overview>.heading').boundingBox(),intro=await page.locator('.page-intro').boundingBox(),filters=await page.locator('.overview-filters').boundingBox();
-  expect(Math.abs(filters.y-(intro.y+intro.height))).toBeLessThan(1);expect(header.y).toBe(0);
+  await expect(page.locator('.overview>.heading')).toBeHidden();
+  await expect(page.locator('.page-intro')).toBeHidden();
+  await expect(page.locator('body>.bottom-nav')).toBeHidden();
+  const searchBox=await search.boundingBox(), filters=await page.locator('#statusFilters').boundingBox();
+  expect(searchBox.y+searchBox.height).toBeLessThanOrEqual(filters.y);
   await expect(page.locator('#search')).toBeInViewport();await expect(page.locator('#statusFilters')).toBeInViewport();await expect(page.locator('#tagsButton')).toBeInViewport();
   await page.screenshot({path:info.outputPath(`${theme}-fixed-search-filters.png`)});
  }
