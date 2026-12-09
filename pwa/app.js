@@ -5,7 +5,7 @@ import { connectTagSuggestions } from './tag-suggestions.js';
 import { mountTagPicker } from './tag-picker.js';
 import { cloudLocalIndex } from './cloud-local.js';
 import { createLocalCardsView, tagIcon } from './figure-card.js';
-const APP_VERSION = '2026-12-05-player-system-bars-v1';
+const APP_VERSION = '2026-12-09-compact-figure-search-v1';
 import { initBackup } from './backup-ui.js';
 import { createFileDelivery } from './file-delivery.js';
 import { createFigureZipWorkflow } from './figure-zip.js';
@@ -156,18 +156,31 @@ function changed() { channel?.postMessage('changed'); dispatchEvent(new Event('l
 channel?.addEventListener('message', () => { dispatchEvent(new Event('local-figures-changed')); void refresh(); });
 window.addEventListener('focus', () => refresh());
 $('search').addEventListener('input', renderOverview);
+function setFigureSearch(open) {
+  $('overview').classList.toggle('is-searching', open);
+  $('figureSearch').hidden = !open;
+  $('openFigureSearch').setAttribute('aria-expanded', String(open));
+  if (!open) {
+    $('search').value = '';
+    $('openFigureSearch').focus({ preventScroll: true });
+    renderOverview();
+  }
+}
 $('openFigureSearch').onclick = () => {
-  $('figureSearch').hidden = false;
-  $('openFigureSearch').setAttribute('aria-expanded', 'true');
+  history.pushState({ ...history.state, figureSearch: true }, '');
+  setFigureSearch(true);
   $('search').focus({ preventScroll: true });
 };
 $('closeFigureSearch').onclick = () => {
-  $('search').value = '';
-  $('figureSearch').hidden = true;
-  $('openFigureSearch').setAttribute('aria-expanded', 'false');
-  $('openFigureSearch').focus({ preventScroll: true });
-  renderOverview();
+  if (history.state?.figureSearch) history.back();
 };
+$('search').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing) $('search').blur();
+  if (event.key === 'Escape' && !event.isComposing) {
+    event.preventDefault();
+    $('search').blur();
+  }
+});
 $('sort').addEventListener('change', renderOverview);
 document.addEventListener('click', event => { if (!event.target.closest('.card-menu,.card-options')) closeMenus(); });
 $('tagsButton').onclick = () => {
@@ -403,6 +416,8 @@ window.addEventListener('popstate', async event => {
     cleanupEditor();
   }
   if (learning && target !== 'player') closePlayer();
+  const searchOpen = Boolean(event.state?.figureSearch);
+  if (target === 'home' && searchOpen !== !$('figureSearch').hidden) setFigureSearch(searchOpen);
   route = target === 'home' ? 'home' : 'home';
 });
 window.addEventListener('beforeunload', event => { if ($('transferProgressDialog').open || (editor && (editor.busy || isDirty()))) { event.preventDefault(); event.returnValue = ''; } });
@@ -414,6 +429,11 @@ async function openPlayer(figure) {
     learning = { figure, records, index: 0, crop: false, landscape: false, speed: 1 };
     loop.clear(); $('playerTitle').textContent = figure.title; $('playerDescription').textContent = figure.description;
     playerPicker.update(records,0); $('speed').value = '1'; $('fitCrop').textContent = 'Fit'; $('fitCrop').setAttribute('aria-pressed', 'false'); $('rotatePlayer').setAttribute('aria-pressed', 'false');
+    const searching = !$('figureSearch').hidden;
+    if (searching) {
+      learning.searchScrollTop = $('figureScroll').scrollTop;
+      $('search').blur();
+    }
     $('videoStage').classList.remove('crop'); $('playerScreen').classList.remove('is-landscape'); $('playerScreen').hidden = false; $('overview').hidden = true; $('overview').inert = true; document.body.classList.add('playing-screen');
     window.stepAppearance?.setPlayerMode?.('normal');
     pushRoute('player'); loadPlayerVideo(0, false); $('playerBack').focus();
@@ -498,9 +518,11 @@ function closePlayer() {
   window.stepAppearance?.setPlayerMode?.(null);
   window.stepNativePlayer?.reset();
   $('playerScreen').classList.remove('is-native-fullscreen');
+  const searchScrollTop = learning?.searchScrollTop;
   ++playerLoad;
   pause(); video.removeAttribute('src'); video.load(); releaseURL(videoURL); videoURL = null; learning = null; loop.clear();
   $('playerScreen').hidden = true; $('overview').hidden = false; $('overview').inert = false; document.body.classList.remove('playing-screen');
+  if (searchScrollTop !== undefined) $('figureScroll').scrollTop = searchScrollTop;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); previewVideo.pause(); } else overviewLoader.resume(); });
