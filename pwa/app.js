@@ -5,7 +5,7 @@ import { connectTagSuggestions } from './tag-suggestions.js';
 import { mountTagPicker } from './tag-picker.js';
 import { cloudLocalIndex } from './cloud-local.js';
 import { createLocalCardsView, tagIcon } from './figure-card.js';
-const APP_VERSION = '2026-12-09-title-only-figure-search-v1';
+const APP_VERSION = '2026-12-11-figure-menu-v1';
 import { initBackup } from './backup-ui.js';
 import { createFileDelivery } from './file-delivery.js';
 import { createFigureZipWorkflow } from './figure-zip.js';
@@ -86,7 +86,28 @@ $('figureScroll').addEventListener('scroll', event => {
 }, { passive: true });
 window.addEventListener('resize', () => closeMenus());
 addEventListener('cloud-session-changed', () => closeMenus());
-function closeMenus() { document.querySelectorAll('.card-menu').forEach(n => n.remove()); document.querySelectorAll('.card-options').forEach(n => n.setAttribute('aria-expanded', 'false')); }
+let figureMenu;
+let figureMenuBack;
+
+function removeFigureMenu() {
+  if (!figureMenu) return;
+  const { menu, options } = figureMenu;
+  figureMenu = null;
+  menu.remove();
+  options.setAttribute('aria-expanded', 'false');
+}
+
+function closeMenus(action) {
+  if (!figureMenu) return;
+  removeFigureMenu();
+  if (history.state?.figureMenu) {
+    // Return to the list's entry before an action can open another route.
+    figureMenuBack = { action };
+    history.back();
+  } else {
+    action?.();
+  }
+}
 async function refresh({ strict = false } = {}) {
   try { figures = await listFigures(); renderOverview(); }
   catch (error) { $('empty').hidden = false; $('empty').replaceChildren(el('h2', '', 'Speicher nicht verfügbar'), el('p', '', storageMessage(error))); if (strict) throw error; }
@@ -111,22 +132,29 @@ function renderOverview() {
   $('empty').replaceChildren(el('span', 'dance-icon', '♪'), el('h2', '', figures.length ? 'Keine Treffer' : 'Deine erste Figur'), el('p', '', figures.length ? 'Ändere deine Suche oder die Filter.' : 'Füge eigene Videos hinzu und übe in deinem Tempo.'));
   for (const figure of visible) {
     const { card, main, thumbnailButton } = localCards.card(figure);
-    thumbnailButton.addEventListener('contextmenu', event => { event.preventDefault(); closeMenus(); showMenu(); });
-    const options = button('⋮', event => { event.stopPropagation(); const wasOpen = options.getAttribute('aria-expanded') === 'true'; closeMenus(); if (!wasOpen) showMenu(); }, 'card-options');
+    thumbnailButton.addEventListener('contextmenu', event => { event.preventDefault(); showMenu(); });
+    const options = button('⋮', showMenu, 'card-options');
     options.setAttribute('aria-label', `Optionen für ${figure.title}`); options.setAttribute('aria-expanded', 'false');
     function showMenu() {
-      options.setAttribute('aria-expanded', 'true'); const menu = el('div', 'card-menu');
-      if (signedIn()) menu.append(button('In Cloud veröffentlichen', () => { closeMenus(); openCloud(figure); }));
-      menu.append(button('Figur teilen', () => { closeMenus(); openShare(figure); }), button('Bearbeiten', () => { closeMenus(); openEditor(figure); }), button('Löschen', async () => {
-        closeMenus(); const accepted = await confirmAction({ title: `„${figure.title}“ löschen?`, message: (figure.storageFolder ? 'Die Figur und ihre zugehörigen Videos werden aus dem verknüpften Geräteordner gelöscht.' : 'Die Figur und ihre zugehörigen Videos werden aus dem App-Speicher gelöscht.') + ' Deine ursprünglichen Importdateien bleiben erhalten.', ok: 'Löschen' });
+      if (figureMenu || figureMenuBack) return;
+      if (!history.state?.figureMenu) {
+        history.pushState({ ...history.state, figureMenu: true }, '');
+      }
+      const menu = el('div', 'card-menu');
+      figureMenu = { menu, options };
+      options.setAttribute('aria-expanded', 'true');
+      const menuButton = (text, action, className) => button(text, () => closeMenus(action), className);
+      if (signedIn()) menu.append(menuButton('In Cloud veröffentlichen', () => openCloud(figure)));
+      menu.append(menuButton('Figur teilen', () => openShare(figure)), menuButton('Bearbeiten', () => openEditor(figure)), menuButton('Löschen', async () => {
+        const accepted = await confirmAction({ title: `„${figure.title}“ löschen?`, message: (figure.storageFolder ? 'Die Figur und ihre zugehörigen Videos werden aus dem verknüpften Geräteordner gelöscht.' : 'Die Figur und ihre zugehörigen Videos werden aus dem App-Speicher gelöscht.') + ' Deine ursprünglichen Importdateien bleiben erhalten.', ok: 'Löschen' });
         if (accepted) { try { await deleteFigure(figure); changed(); await refresh(); toast('Figur gelöscht.'); } catch (error) { toast(storageMessage(error)); await refresh(); } }
       }, 'danger'));
-      if (figure.storageFolder || folderSupported()) menu.append(button(figure.storageFolder ? 'In App-Speicher übertragen' : 'In Geräteordner übertragen', () => { closeMenus(); moveFigure(figure); }));
+      if (figure.storageFolder || folderSupported()) menu.append(menuButton(figure.storageFolder ? 'In App-Speicher übertragen' : 'In Geräteordner übertragen', () => moveFigure(figure)));
       menuScrollTop = $('figureScroll').scrollTop;
       card.append(menu);
       placeFigureMenu(menu, options);
     }
-    main.addEventListener('contextmenu', event => { event.preventDefault(); closeMenus(); showMenu(); });
+    main.addEventListener('contextmenu', event => { event.preventDefault(); showMenu(); });
     card.append(options);
     if (figure.folderAccessRequired || figure.storageProblem) {
       card.append(el('span', 'card-storage-warning', figure.folderAccessRequired ? 'Ordner gespeichert – Zugriff erneut erlauben' : `${figure.storageFolder ? 'Geräteordner' : 'App-Speicher'}: ${figure.storageProblem}`));
@@ -182,7 +210,15 @@ $('search').addEventListener('keydown', event => {
   }
 });
 $('sort').addEventListener('change', renderOverview);
-document.addEventListener('click', event => { if (!event.target.closest('.card-menu,.card-options')) closeMenus(); });
+function consumeOutsideFigureMenuEvent(event) {
+  if (!figureMenu || figureMenu.menu.contains(event.target)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.type !== 'pointerdown') closeMenus();
+}
+for (const type of ['pointerdown', 'click', 'contextmenu']) {
+  document.addEventListener(type, consumeOutsideFigureMenuEvent, true);
+}
 $('tagsButton').onclick = () => {
   const tags = [...new Set(figures.flatMap(f => f.tags))].sort((a, b) => a.localeCompare(b, 'de'));
   const option = (label, tag) => {
@@ -382,6 +418,15 @@ function releaseURL(url) { if (url) setTimeout(() => URL.revokeObjectURL(url), 1
 function cleanupPreview() { previewVideo.pause(); previewVideo.removeAttribute('src'); previewVideo.load(); releaseURL(previewURL); previewURL = null; $('preview').close(); preview = null; }
 
 window.addEventListener('popstate', async event => {
+  if (figureMenu || figureMenuBack) {
+    const options = figureMenu?.options;
+    const action = figureMenuBack?.action;
+    figureMenuBack = null;
+    removeFigureMenu();
+    options?.focus({ preventScroll: true });
+    action?.();
+    return;
+  }
   if (playerPicker.handlePopState(event)) return;
   const target = event.state?.view ?? 'home';
   if (learning && target === 'player') {
