@@ -575,6 +575,9 @@ test('guest cannot publish local figures or manage public libraries', async ({pa
  await page.evaluate(async()=>{const s=await import('/pwa/storage.js');await(await import('/pwa/cloud.js')).openCloud((await s.listFigures())[0]);});
  await expect(page.locator('#cloudDialog')).not.toBeVisible();
  await page.locator('#cloudButton').tap();
+ await expect(page.getByRole('button',{name:'Optionen für Cloud Drehung',exact:true})).toHaveAttribute('aria-expanded','false');
+ await expect(page.locator('#cloudDialog')).not.toBeVisible();
+ await page.locator('#cloudButton').tap();
  await page.locator('a.cloud-library-card').first().tap();
  await expect(page.getByRole('heading',{name:'Mitglieder & Zugriff',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Bibliothek löschen',exact:true})).toHaveCount(0);
