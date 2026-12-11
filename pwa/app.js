@@ -5,7 +5,7 @@ import { connectTagSuggestions } from './tag-suggestions.js';
 import { mountTagPicker } from './tag-picker.js';
 import { cloudLocalIndex } from './cloud-local.js';
 import { createLocalCardsView, tagIcon } from './figure-card.js';
-const APP_VERSION = '2026-12-11-figure-menu-v2';
+const APP_VERSION = '2026-12-11-settings-version-card-v1';
 import { initBackup } from './backup-ui.js';
 import { createFileDelivery } from './file-delivery.js';
 import { createFigureZipWorkflow } from './figure-zip.js';
@@ -817,7 +817,7 @@ $('packageFile').onchange = async () => {
 initBackup({ confirm: confirmAction, changed, refresh });
 
 // Register interaction handlers before storage recovery, which may wait for another tab.
-$('appVersion').textContent = `Version ${APP_VERSION}`;
+$('appVersion').textContent = APP_VERSION;
 document.documentElement.dataset.appVersion = APP_VERSION;
 if ('serviceWorker' in navigator) {
   let controlled = !!navigator.serviceWorker.controller;

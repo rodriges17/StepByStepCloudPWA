@@ -300,6 +300,13 @@ test('installation and storage opens at the beginning on first open and reopen',
   await page.locator('#infoButton').tap();
   const brand=dialog.locator('.settings-brand-header');await expect(brand.getByRole('heading',{name:'Step by Step',exact:true})).toBeVisible();
   await dialog.evaluate(n=>n.scrollTop=n.scrollHeight);
+  const versionHeading = dialog.getByRole('heading', { name: 'Version', exact: true });
+  const version = dialog.getByText(currentVersion, { exact: true });
+  await expect(versionHeading).toHaveCount(1);
+  await expect(version).toHaveCount(1);
+  const headings = dialog.getByRole('heading', { level: 3 });
+  await expect(headings.last()).toHaveText('Version');
+  await expect(version).toBeInViewport({ ratio: 1 });
   await expect.poll(()=>brand.evaluate(n=>Math.round(n.getBoundingClientRect().top))).toBe(0);
   await expect(dialog.locator('#closeInfoTop')).toBeInViewport();
   await page.locator('#closeInfoTop').tap();
