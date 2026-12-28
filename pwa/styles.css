@@ -621,7 +621,7 @@ button.cloud-local-open,
 
 /* Gesture feedback occupies the video without changing its bounds. */
 .video-stage{touch-action:none}
-.player-play-feedback,.player-seek-button,.player-seek-feedback {
+.player-play-feedback,.player-seek-button {
   position:absolute;
   z-index:2;
   top:50%;
@@ -632,12 +632,11 @@ button.cloud-local-open,
   border-radius:999px;
 }
 .player-play-feedback{left:50%;width:68px;height:68px;padding:0;font-size:30px}
-.player-seek-button{width:52px;height:52px;padding:0;font-size:15px}
+.player-seek-button{width:52px;height:52px;padding:0;font-size:15px;white-space:nowrap;text-align:center;line-height:1;font-variant-numeric:tabular-nums}
 .player-seek-button[data-side=left]{left:24%}
 .player-seek-button[data-side=right]{left:76%}
-.player-seek-feedback{pointer-events:none;top:30%;font-size:25px;white-space:nowrap;padding:8px 14px}
-.player-seek-feedback[data-side=left]{left:24%}
-.player-seek-feedback[data-side=right]{left:76%}
+.player-seek-button.compact{font-size:12px}
+.player-seek-button.flashing{background:rgba(92,92,92,.88)}
 .video-stage > .timeline {
   position:absolute;
   z-index:2;

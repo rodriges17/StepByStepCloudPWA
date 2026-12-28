@@ -1,3 +1,4 @@
+import { createSeekControls } from './player-seek.js';
 // Own the display mode; media state remains on the same video element.
 export function createPlayerView({ screen, video, isActive = () => true, togglePlayback, resumePlayback, seekBy, onFullscreenChange, native = () => window.stepNativePlayer }) {
   const doc = screen.ownerDocument, win = doc.defaultView;
@@ -6,10 +7,9 @@ export function createPlayerView({ screen, video, isActive = () => true, toggleP
   const timeline = bottom.querySelector('.timeline');
   const slider = timeline.querySelector('input');
   let full = false, controls = true, overlay = false, generation = 0;
-  let hintTimer, hideTimer, overlayTimer, tapTimer, feedbackTimer;
-  let gesture = null, scrub = null, pendingTap = null;
+  let hintTimer, hideTimer, overlayTimer;
+  let gesture = null, scrub = null;
   let interacting = false, selectionOpen = false, pickerOpen = false, showInitialPlay = true;
-  const tapInterval = 300;
   const isRotated = () => screen.classList.contains('is-landscape') && win.matchMedia('(orientation: portrait)').matches;
 
   function horizontalPosition(event, bounds) {
@@ -27,20 +27,15 @@ export function createPlayerView({ screen, video, isActive = () => true, toggleP
     return button;
   }
   const playButton = overlayButton('player-play-feedback', 'Video starten', '▶');
-  const rewindButton = overlayButton('player-seek-button', 'Im Video 5 Sekunden zurück', '−5 s');
-  const forwardButton = overlayButton('player-seek-button', '5 Sekunden vor', '+5 s');
-  rewindButton.dataset.side = 'left';
-  forwardButton.dataset.side = 'right';
-
-  const seekIcon = doc.createElement('span');
-  seekIcon.className = 'player-seek-feedback';
-  seekIcon.setAttribute('role', 'status');
-  seekIcon.hidden = true;
-  stage.append(seekIcon);
-
-  const ready = () => isActive() && video.readyState >= 2 && !video.error &&
+  const ready = () => isActive() && (video.readyState >= 2 || video.seeking) && !video.error &&
     screen.querySelector('#videoLoading')?.hidden !== false &&
     screen.querySelector('#retryPlayer')?.hidden !== false;
+
+  const seekControls = createSeekControls({
+    stage, ready, singleTap, seekBy: seconds => seekBy?.(seconds),
+    onTap() { scheduleOverlayHide(); scheduleHide(); }
+  });
+  const cancelTap = seekControls.cancel;
 
   function paintOverlay() {
     const available = ready() || scrub !== null;
@@ -54,8 +49,7 @@ export function createPlayerView({ screen, video, isActive = () => true, toggleP
     playButton.hidden = !available || !(showOverlay || (video.paused && showInitialPlay));
     playButton.textContent = video.paused ? '▶' : '❚❚';
     playButton.setAttribute('aria-label', video.paused ? 'Video starten' : 'Video pausieren');
-    rewindButton.hidden = !showOverlay;
-    forwardButton.hidden = !showOverlay;
+    seekControls.paint(showOverlay);
   }
 
   function scheduleOverlayHide() {
@@ -72,20 +66,13 @@ export function createPlayerView({ screen, video, isActive = () => true, toggleP
     if (element) new win.MutationObserver(paintOverlay).observe(element, {attributes:true, attributeFilter:['hidden']});
   }
 
-  function cancelTap() {
-    clearTimeout(tapTimer);
-    pendingTap = null;
-  }
-
   function clearActions({initialPlay = true} = {}) {
-    cancelTap();
-    clearTimeout(feedbackTimer);
+    seekControls.reset();
     clearTimeout(overlayTimer);
     gesture = null;
     scrub = null;
     overlay = false;
     showInitialPlay = initialPlay;
-    seekIcon.hidden = true;
     paintOverlay();
   }
 
@@ -99,45 +86,15 @@ export function createPlayerView({ screen, video, isActive = () => true, toggleP
     scheduleOverlayHide();
   }
 
-  function finishTapSequence() {
-    const single = pendingTap?.count === 1;
-    cancelTap();
-    if (single) singleTap();
-  }
-
   function tap(event) {
-    if (!ready()) return;
     const position = horizontalPosition(event, stage.getBoundingClientRect());
-    if (!Number.isFinite(position)) return;
-    const side = position < .5 ? -1 : 1;
-    if (pendingTap && pendingTap.side !== side) finishTapSequence();
-    if (!pendingTap) pendingTap = {side, count:0};
-    const count = ++pendingTap.count;
-    clearTimeout(tapTimer);
-    tapTimer = setTimeout(finishTapSequence, tapInterval);
-    scheduleOverlayHide();
-
-    if (count < 2) return;
-    seekBy?.(side * (count === 2 ? 10 : 5));
-    seekIcon.textContent = `${side < 0 ? '◀◀' : '▶▶'} ${count * 5} s`;
-    seekIcon.dataset.side = side < 0 ? 'left' : 'right';
-    seekIcon.hidden = false;
-    clearTimeout(feedbackTimer);
-    feedbackTimer = setTimeout(() => { seekIcon.hidden = true; }, 700);
-    scheduleHide();
+    if (Number.isFinite(position)) seekControls.tap(position < .5 ? -1 : 1);
   }
 
   playButton.addEventListener('click', () => {
     cancelTap();
     if (ready()) togglePlayback?.();
   });
-  for (const [button, seconds] of [[rewindButton, -5], [forwardButton, 5]]) {
-    button.addEventListener('click', () => {
-      cancelTap();
-      if (ready()) seekBy?.(seconds);
-      scheduleOverlayHide();
-    });
-  }
   for (const type of ['play', 'pause', 'loadeddata', 'seeked', 'ended']) {
     video.addEventListener(type, () => {
       if (type === 'play') showInitialPlay = false;

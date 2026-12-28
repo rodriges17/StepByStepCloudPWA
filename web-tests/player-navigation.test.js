@@ -80,7 +80,7 @@ test('tapping a running video reveals just the timeline and playback buttons', a
 });
 
 
-test('every tap in a continuous seek sequence counts, including the first', async t => {
+test('double tap seeks five seconds and each further tap adds five', async t => {
  t.mock.timers.enable({apis:['setTimeout']});
  const {win,screen,close}=await fixture();
  try {
@@ -94,14 +94,57 @@ test('every tap in a continuous seek sequence counts, including the first', asyn
    t.mock.timers.tick(80);
   }
   tap(300); tap(300);
+  assert.equal(video.currentTime,25);
+  tap(300);
   assert.equal(video.currentTime,30);
+  const right=screen.querySelector(".player-seek-button[data-side=right]");
+  assert.equal(right.hidden,false);
+  assert.equal(right.textContent,"+10 s");
   tap(300);
   assert.equal(video.currentTime,35);
-  tap(300);
-  assert.equal(video.currentTime,40);
+  assert.equal(right.textContent,"+15 s");
   t.mock.timers.tick(310);
   assert.equal(screen.querySelector('.player-bottom').inert,false);
   tap(60); tap(60); tap(60);
+  assert.equal(right.textContent,"+5 s");
+  assert.equal(screen.querySelector(".player-seek-button[data-side=left]").textContent,"−10 s");
   assert.equal(video.currentTime,25);
  } finally {await close();}
+});
+
+test('direct seek presses accumulate through 300 ms and reset after 700 ms or a reversal', async t => {
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  const {win,screen,close}=await fixture();
+  try {
+    const video=screen.querySelector('video');
+    Object.defineProperties(video,{readyState:{value:4},duration:{value:60}});
+    video.currentTime=20;
+    const stage=screen.querySelector('.video-stage');
+    stage.getBoundingClientRect=()=>({left:0,width:360});
+    for (const type of ['pointerdown','pointerup']) {
+      stage.dispatchEvent(new win.PointerEvent(type,{pointerId:1,isPrimary:true,clientX:300,clientY:100,bubbles:true}));
+    }
+    t.mock.timers.tick(301);
+    const right=screen.querySelector('[aria-label="5 Sekunden vor"]');
+    const left=screen.querySelector('[aria-label="Im Video 5 Sekunden zurück"]');
+    assert.equal(right.hidden,false);
+    right.click();
+    assert.equal(video.currentTime,25);
+    t.mock.timers.tick(300);
+    right.click();
+    assert.equal(right.textContent,'+10 s');
+    assert.equal(video.currentTime,30);
+    t.mock.timers.tick(301);
+    right.click();
+    assert.equal(right.textContent,'+5 s');
+    right.click();
+    left.click();
+    assert.equal(right.textContent,'+5 s');
+    assert.equal(left.textContent,'−5 s');
+    left.click();
+    t.mock.timers.tick(699);
+    assert.equal(left.textContent,'−10 s');
+    t.mock.timers.tick(1);
+    assert.equal(left.textContent,'−5 s');
+  } finally { await close(); }
 });
