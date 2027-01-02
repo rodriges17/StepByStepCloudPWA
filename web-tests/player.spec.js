@@ -11,7 +11,7 @@ async function openPlayer(page,count=1,names=null){
  await page.waitForFunction(()=>{const v=document.querySelector('#learningVideo');return v.readyState>=2&&v.videoWidth>0&&document.querySelector('#videoLoading').hidden;});
 }
 async function swipe(page,up=true){await page.mouse.move(180,up?480:280);await page.mouse.down();await page.mouse.move(180,up?280:480,{steps:5});await page.mouse.up();}
-test('installed Android player uses terracotta bars, then black in fullscreen', async ({page, browserName}) => {
+test('installed Android player synchronises terracotta bars with fullscreen controls', async ({page, browserName}) => {
  test.skip(browserName !== 'chromium', 'Android standalone appearance');
  await page.addInitScript(() => {
   const matchMedia = window.matchMedia.bind(window);
@@ -29,13 +29,18 @@ test('installed Android player uses terracotta bars, then black in fullscreen', 
  await expect(page.locator('#videoStage')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
  await page.locator('#fullscreen').click();
- await expect(themeColor).toHaveAttribute('content', '#000');
+ await expect(themeColor).toHaveAttribute('content', '#000000');
+ await swipe(page);
+ await expect(themeColor).toHaveAttribute('content', '#271e19');
+ await page.keyboard.press('Escape');
+ await expect(themeColor).toHaveAttribute('content', '#000000');
  await page.goBack();
  await expect(themeColor).toHaveAttribute('content', '#271e19');
 
  await page.locator('#playerBack').click();
  await expect(player).toBeHidden();
- await expect(themeColor).toHaveAttribute('content', '#f8f2ea');
+ await expect(themeColor).toHaveAttribute('content', '#f1e7dd');
+ await expect.poll(() => page.locator('html').evaluate(root => root.style.getPropertyValue('--android-navigation-bar-bg'))).toBe('#f8f2ea');
 });
 test('first frame remains paused and loading errors can be retried',async({page})=>{
  await openPlayer(page);await expect(page.locator('#learningVideo')).toHaveJSProperty('paused',true);
@@ -299,3 +304,4 @@ test('fullscreen seek circles keep their position and reset after a series', asy
   await page.clock.runFor(1);
   await expect(left).toHaveText('−5 s');
 });
+
